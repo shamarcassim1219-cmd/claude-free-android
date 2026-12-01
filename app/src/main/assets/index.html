@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827"><title>Claude Free</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,Roboto,sans-serif;background:#0b1020;color:#e5e7eb}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column}
+header{padding:15px 16px;background:#111827;border-bottom:1px solid #293247;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:18px;margin:0}.sub{font-size:11px;color:#9ca3af}
+button,select,input,textarea{font:inherit}button{border:0;border-radius:10px;padding:10px 14px;background:#6366f1;color:white;font-weight:600}
+#settings{padding:12px 16px;background:#151d30;border-bottom:1px solid #293247;display:none;gap:8px;flex-direction:column}
+input,select{width:100%;padding:11px;border-radius:9px;border:1px solid #39445c;background:#0d1425;color:#fff}
+#messages{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:92%;padding:12px 14px;border-radius:14px;white-space:pre-wrap;line-height:1.45;overflow-wrap:anywhere}
+.user{align-self:flex-end;background:#3730a3}.assistant{align-self:flex-start;background:#1b263b}
+#composer{padding:12px;display:flex;gap:8px;background:#111827;border-top:1px solid #293247}
+#prompt{resize:none;min-height:44px;max-height:130px;flex:1}
+.small{font-size:12px;color:#9ca3af}.row{display:flex;gap:8px}.row>*{flex:1}
+</style></head>
+<body>
+<header><div><h1>Claude Free</h1><div class="sub">Android AI assistant · OpenAI-compatible APIs</div></div><button id="settingsBtn">Settings</button></header>
+<section id="settings">
+<label>Provider / API base URL<input id="base" placeholder="https://api.openai.com/v1"></label>
+<label>Model<input id="model" placeholder="gpt-4o-mini"></label>
+<label>API key<input id="key" type="password" placeholder="Paste your API key"></label>
+<div class="row"><button id="save">Save settings</button><button id="clear" style="background:#374151">Clear</button></div>
+<div class="small">Examples: OpenAI https://api.openai.com/v1 · DeepSeek https://api.deepseek.com/v1 · Gemini OpenAI-compatible endpoint. API keys are stored locally on this device.</div>
+</section>
+<main id="messages"><div class="msg assistant">Hi! Configure your API provider in Settings, then send a message.</div></main>
+<form id="composer"><textarea id="prompt" placeholder="Message..." rows="1"></textarea><button id="send" type="submit">Send</button></form>
+<script>
+const $=id=>document.getElementById(id), messages=$('messages');
+let history=[];
+function add(role,content){const el=document.createElement('div');el.className='msg '+role;el.textContent=content;messages.appendChild(el);messages.scrollTop=messages.scrollHeight;return el}
+function load(){ $('base').value=localStorage.base||'https://api.openai.com/v1';$('model').value=localStorage.model||'gpt-4o-mini';$('key').value=localStorage.key||''}
+$('settingsBtn').onclick=()=>{$('settings').style.display=$('settings').style.display==='flex'?'none':'flex'};
+$('save').onclick=()=>{localStorage.base=$('base').value.trim().replace(/\/$/,'');localStorage.model=$('model').value.trim();localStorage.key=$('key').value.trim();add('assistant','Settings saved on this device.')};
+$('clear').onclick=()=>{localStorage.removeItem('key');$('key').value='';add('assistant','Saved API key cleared.')};
+$('composer').onsubmit=async e=>{
+ e.preventDefault();const text=$('prompt').value.trim();if(!text)return;
+ const base=$('base').value.trim().replace(/\/$/,'')||'https://api.openai.com/v1',model=$('model').value.trim(),key=$('key').value.trim();
+ if(!model||!key){$('settings').style.display='flex';add('assistant','Please enter your model and API key in Settings.');return}
+ $('prompt').value='';add('user',text);history.push({role:'user',content:text});
+ const pending=add('assistant','Thinking…');$('send').disabled=true;
+ try{
+  const response=await fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model,messages:history,stream:false})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error?.message||('HTTP '+response.status));
+  const answer=data.choices?.[0]?.message?.content??'No response text returned.';
+  pending.textContent=answer;history.push({role:'assistant',content:answer});
+ }catch(err){pending.textContent='Error: '+err.message;history.pop()}
+ finally{$('send').disabled=false}
+};
+load();
+</script></body></html>
